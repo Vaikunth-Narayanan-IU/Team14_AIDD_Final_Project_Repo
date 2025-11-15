@@ -1,0 +1,79 @@
+{% extends "layouts/base.html" %}
+{% block title %}Admin Dashboard{% endblock %}
+{% block content %}
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4">
+    <div>
+      <p class="text-uppercase text-muted small mb-1">Administration</p>
+      <h2 class="fw-semibold">Control center</h2>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a class="btn btn-outline-secondary" href="{{ url_for('admin.manage_users') }}">Users</a>
+      <a class="btn btn-outline-secondary" href="{{ url_for('admin.manage_resources') }}">Resources</a>
+      <a class="btn btn-outline-secondary" href="{{ url_for('admin.manage_bookings') }}">Bookings</a>
+      <a class="btn btn-outline-secondary" href="{{ url_for('admin.manage_reviews') }}">Reviews</a>
+      <a class="btn btn-outline-secondary" href="{{ url_for('admin.analytics_dashboard') }}">Analytics</a>
+    </div>
+  </div>
+  <div class="row mb-4">
+    <div class="col-md-3">
+      <div class="card text-center glass-panel">
+        <div class="card-body">
+          <h5 class="card-title">Users</h5>
+          <p class="display-6">{{ user_count }}</p>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card text-center glass-panel">
+        <div class="card-body">
+          <h5 class="card-title">Resources</h5>
+          <p class="display-6">{{ resource_count }}</p>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card text-center glass-panel">
+        <div class="card-body">
+          <h5 class="card-title">Bookings</h5>
+          <p class="display-6">{{ booking_count }}</p>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card text-center glass-panel">
+        <div class="card-body">
+          <h5 class="card-title">Reviews</h5>
+          <p class="display-6">{{ review_count }}</p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="row">
+    <div class="col-md-6">
+      <h4>Recent bookings</h4>
+      <ul class="list-group list-group-flush glass-panel">
+        {% for b in recent_bookings %}
+          <li class="list-group-item">
+            {{ b.resource.title }} • {{ b.start_time.strftime("%b %d, %Y %I:%M %p") }} • {{ b.status }}
+          </li>
+        {% else %}
+          <li class="list-group-item text-muted">No bookings yet.</li>
+        {% endfor %}
+      </ul>
+    </div>
+    <div class="col-md-6">
+      <h4>Recent reviews</h4>
+      <ul class="list-group list-group-flush glass-panel">
+        {% for r in recent_reviews %}
+          <li class="list-group-item">
+            {{ r.resource.title }} • Resource ⭐ {{ r.rating }}
+            {% if r.host_rating %}• Host ⭐ {{ r.host_rating }}{% endif %}
+            • {{ r.comment or 'No comment' }}
+          </li>
+        {% else %}
+          <li class="list-group-item text-muted">No reviews yet.</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+{% endblock %}

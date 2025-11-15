@@ -1,0 +1,732 @@
+{% extends "layouts/base.html" %}
+
+{% block title %}Resource Concierge Assistant{% endblock %}
+
+{% block head_extras %}
+  <style>
+    .assistant-container {
+      max-width: 900px;
+      margin: 0 auto;
+    }
+    .chat-message {
+      padding: 1rem;
+      border-radius: 0.5rem;
+      margin-bottom: 1rem;
+      animation: slideIn 0.3s ease-out;
+    }
+    @keyframes slideIn {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    .message-user {
+      background: linear-gradient(120deg, #4f46e5, #7c3aed);
+      color: white;
+      margin-left: auto;
+      max-width: 70%;
+    }
+    .message-assistant {
+      background: var(--card-bg);
+      border: 1px solid var(--glass-border);
+      max-width: 85%;
+    }
+    .action-buttons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      margin-top: 1rem;
+    }
+    .action-btn {
+      padding: 0.75rem 1.25rem;
+      border-radius: 0.5rem;
+      border: 2px solid var(--glass-border);
+      background: var(--card-bg);
+      color: var(--text-color);
+      text-decoration: none;
+      transition: all 0.2s;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .action-btn:hover {
+      background: linear-gradient(120deg, #4f46e5, #7c3aed);
+      color: white;
+      border-color: transparent;
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(79, 70, 229, 0.3);
+    }
+    .action-btn.primary {
+      background: linear-gradient(120deg, #4f46e5, #7c3aed);
+      color: white;
+      border-color: transparent;
+    }
+    .resource-card {
+      background: var(--card-bg);
+      border: 1px solid var(--glass-border);
+      border-radius: 0.5rem;
+      padding: 1rem;
+      margin-top: 0.5rem;
+    }
+    .booking-card {
+      background: var(--card-bg);
+      border: 1px solid var(--glass-border);
+      border-radius: 0.75rem;
+      padding: 1.25rem;
+      margin-top: 0.75rem;
+      transition: all 0.3s;
+      border-left: 4px solid #4f46e5;
+    }
+    .booking-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(79, 70, 229, 0.15);
+      border-left-color: #7c3aed;
+    }
+    .booking-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 0.75rem;
+    }
+    .booking-title {
+      font-size: 1.1rem;
+      font-weight: 600;
+      color: var(--text-color);
+      margin: 0;
+    }
+    .booking-status {
+      padding: 0.25rem 0.75rem;
+      border-radius: 1rem;
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+    .booking-status.approved {
+      background: #10b981;
+      color: white;
+    }
+    .booking-status.pending {
+      background: #f59e0b;
+      color: white;
+    }
+    .booking-status.rejected {
+      background: #ef4444;
+      color: white;
+    }
+    .booking-status.cancelled {
+      background: #6b7280;
+      color: white;
+    }
+    .booking-details {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 0.75rem;
+      margin-top: 0.75rem;
+    }
+    .booking-detail-item {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+    }
+    .booking-detail-item i {
+      color: #4f46e5;
+      font-size: 1rem;
+    }
+    .booking-actions {
+      margin-top: 1rem;
+      display: flex;
+      gap: 0.5rem;
+    }
+    .quick-actions {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1rem;
+      margin-top: 2rem;
+    }
+    .quick-action-card {
+      background: var(--card-bg);
+      border: 2px solid var(--glass-border);
+      border-radius: 0.75rem;
+      padding: 1.5rem;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.3s;
+    }
+    .quick-action-card:hover {
+      border-color: #4f46e5;
+      transform: translateY(-4px);
+      box-shadow: 0 8px 20px rgba(79, 70, 229, 0.2);
+    }
+    .quick-action-card i {
+      font-size: 2.5rem;
+      color: #4f46e5;
+      margin-bottom: 0.75rem;
+    }
+    .chat-container {
+      max-height: 60vh;
+      min-height: 400px;
+      overflow-y: auto;
+      padding: 1rem;
+      background: rgba(255, 255, 255, 0.02);
+      border-radius: 0.5rem;
+      margin-bottom: 1rem;
+      scroll-behavior: smooth;
+    }
+    
+    .chat-container::-webkit-scrollbar {
+      width: 8px;
+    }
+    
+    .chat-container::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 4px;
+    }
+    
+    .chat-container::-webkit-scrollbar-thumb {
+      background: rgba(153, 0, 0, 0.3);
+      border-radius: 4px;
+    }
+    
+    .chat-container::-webkit-scrollbar-thumb:hover {
+      background: rgba(153, 0, 0, 0.5);
+    }
+    .chat-input-container {
+      display: flex;
+      gap: 0.5rem;
+      margin-top: 1rem;
+    }
+    .chat-input {
+      flex: 1;
+      padding: 0.75rem 1rem;
+      border: 2px solid var(--glass-border);
+      border-radius: 0.5rem;
+      background: var(--card-bg);
+      color: var(--text-color);
+      font-size: 1rem;
+    }
+    .chat-input:focus {
+      outline: none;
+      border-color: #4f46e5;
+    }
+    .chat-send-btn {
+      padding: 0.75rem 1.5rem;
+      border: none;
+      border-radius: 0.5rem;
+      background: linear-gradient(120deg, #4f46e5, #7c3aed);
+      color: white;
+      cursor: pointer;
+      transition: all 0.2s;
+      font-weight: 500;
+    }
+    .chat-send-btn:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(79, 70, 229, 0.3);
+    }
+    .chat-send-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    .loading-indicator {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      color: #4f46e5;
+      font-style: italic;
+    }
+    .loading-spinner {
+      width: 16px;
+      height: 16px;
+      border: 2px solid rgba(79, 70, 229, 0.3);
+      border-top-color: #4f46e5;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    .message-loading {
+      background: var(--card-bg);
+      border: 1px solid var(--glass-border);
+      padding: 1rem;
+      border-radius: 0.5rem;
+      margin-bottom: 1rem;
+      max-width: 85%;
+    }
+  </style>
+{% endblock %}
+
+{% block content %}
+<div class="container assistant-container">
+  <div class="glass-panel p-4 mb-4">
+    <div class="d-flex align-items-center gap-3 mb-3">
+      <div style="font-size: 2.5rem;">🤖</div>
+      <div>
+        <h2 class="mb-0">Resource Concierge Assistant</h2>
+        <p class="text-muted mb-0">I'm here to help you find, book, and manage campus resources</p>
+      </div>
+    </div>
+    
+    <div id="chatContainer" class="chat-container">
+      <div class="chat-message message-assistant">
+        <strong>👋 Welcome!</strong> I'm your resource concierge. How can I help you today?
+      </div>
+    </div>
+    
+    <div class="chat-input-container">
+      <input 
+        type="text" 
+        id="chatInput" 
+        class="chat-input" 
+        placeholder="Type your question here... (e.g., 'Find me a study room with a projector')"
+        autocomplete="off"
+      />
+      <button id="chatSendBtn" class="chat-send-btn">
+        <i class="bi bi-send-fill"></i> Send
+      </button>
+    </div>
+    
+    <div id="quickActions" class="quick-actions">
+      <div class="quick-action-card" data-action="book">
+        <i class="bi bi-calendar-check"></i>
+        <h5>Book</h5>
+        <p class="small text-muted mb-0">Reserve a space</p>
+      </div>
+      <div class="quick-action-card" data-action="my-bookings">
+        <i class="bi bi-calendar-event"></i>
+        <h5>My Bookings</h5>
+        <p class="small text-muted mb-0">View your reservations</p>
+      </div>
+      <div class="quick-action-card" data-action="help">
+        <i class="bi bi-question-circle"></i>
+        <h5>Help</h5>
+        <p class="small text-muted mb-0">Learn how to use MyCampus</p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  const chatContainer = document.getElementById('chatContainer');
+  const quickActions = document.getElementById('quickActions');
+  const chatInput = document.getElementById('chatInput');
+  const chatSendBtn = document.getElementById('chatSendBtn');
+  let isLoading = false;
+  
+  function addMessage(text, isUser = false) {
+    const div = document.createElement('div');
+    div.className = `chat-message ${isUser ? 'message-user' : 'message-assistant'}`;
+    div.innerHTML = text;
+    chatContainer.appendChild(div);
+    // Smooth scroll to bottom
+    setTimeout(() => {
+      chatContainer.scrollTo({
+        top: chatContainer.scrollHeight,
+        behavior: 'smooth'
+      });
+    }, 100);
+  }
+  
+  function showLoading() {
+    if (isLoading) return; // Prevent duplicate loading indicators
+    isLoading = true;
+    const loadingDiv = document.createElement('div');
+    loadingDiv.id = 'loadingIndicator';
+    loadingDiv.className = 'message-loading';
+    loadingDiv.innerHTML = `
+      <div class="loading-indicator">
+        <div class="loading-spinner"></div>
+        <span>Thinking...</span>
+      </div>
+    `;
+    chatContainer.appendChild(loadingDiv);
+    setTimeout(() => {
+      chatContainer.scrollTo({
+        top: chatContainer.scrollHeight,
+        behavior: 'smooth'
+      });
+    }, 100);
+  }
+  
+  function hideLoading() {
+    isLoading = false;
+    const loadingIndicator = document.getElementById('loadingIndicator');
+    if (loadingIndicator) {
+      loadingIndicator.remove();
+    }
+  }
+  
+  function addActionButtons(actions) {
+    if (!actions || actions.length === 0) {
+      // If no actions, add a button to show default options
+      addShowOptionsButton();
+      return;
+    }
+    
+    const buttonsDiv = document.createElement('div');
+    buttonsDiv.className = 'action-buttons';
+    
+    actions.forEach(action => {
+      // Skip the "Select a resource above to continue" action
+      if (action.type === 'select_resource' && action.text && action.text.includes('Select a resource above')) {
+        return;
+      }
+      
+      const btn = document.createElement('a');
+      btn.href = action.url;
+      btn.className = `action-btn ${action.type === 'book_resource' || action.type === 'message_owner' ? 'primary' : ''}`;
+      btn.innerHTML = `<i class="bi ${getIconForAction(action.type)}"></i> ${action.text}`;
+      buttonsDiv.appendChild(btn);
+    });
+    
+    // Always add a button to show default options
+    const showOptionsBtn = document.createElement('button');
+    showOptionsBtn.className = 'action-btn';
+    showOptionsBtn.innerHTML = `<i class="bi bi-arrow-counterclockwise"></i> Show Options`;
+    showOptionsBtn.onclick = function() {
+      quickActions.style.display = 'grid';
+      addMessage("Here are the options I can help you with:", false);
+    };
+    buttonsDiv.appendChild(showOptionsBtn);
+    
+    const messageDiv = document.createElement('div');
+    messageDiv.className = 'chat-message message-assistant';
+    messageDiv.appendChild(buttonsDiv);
+    chatContainer.appendChild(messageDiv);
+    setTimeout(() => {
+      chatContainer.scrollTo({
+        top: chatContainer.scrollHeight,
+        behavior: 'smooth'
+      });
+    }, 100);
+  }
+  
+  function addShowOptionsButton() {
+    const buttonsDiv = document.createElement('div');
+    buttonsDiv.className = 'action-buttons';
+    
+    const showOptionsBtn = document.createElement('button');
+    showOptionsBtn.className = 'action-btn primary';
+    showOptionsBtn.innerHTML = `<i class="bi bi-arrow-counterclockwise"></i> Show Options`;
+    showOptionsBtn.onclick = function() {
+      quickActions.style.display = 'grid';
+      addMessage("Here are the options I can help you with:", false);
+    };
+    buttonsDiv.appendChild(showOptionsBtn);
+    
+    const messageDiv = document.createElement('div');
+    messageDiv.className = 'chat-message message-assistant';
+    messageDiv.appendChild(buttonsDiv);
+    chatContainer.appendChild(messageDiv);
+    setTimeout(() => {
+      chatContainer.scrollTo({
+        top: chatContainer.scrollHeight,
+        behavior: 'smooth'
+      });
+    }, 100);
+  }
+  
+  function getIconForAction(type) {
+    const icons = {
+      'view_resource': 'bi-eye',
+      'book_resource': 'bi-calendar-check',
+      'view_bookings': 'bi-calendar-event',
+      'browse_resources': 'bi-search',
+      'message_owner': 'bi-chat-dots',
+      'check_availability': 'bi-clock'
+    };
+    return icons[type] || 'bi-arrow-right';
+  }
+  
+  function addBookingsList(bookings) {
+    if (!bookings || bookings.length === 0) return;
+    
+    const div = document.createElement('div');
+    div.className = 'chat-message message-assistant';
+    div.innerHTML = '<strong>📅 Your Upcoming Bookings:</strong>';
+    
+    bookings.forEach(booking => {
+      const card = document.createElement('div');
+      card.className = 'booking-card';
+      
+      const statusClass = booking.status.toLowerCase();
+      const statusColors = {
+        'approved': 'approved',
+        'pending': 'pending',
+        'rejected': 'rejected',
+        'cancelled': 'cancelled'
+      };
+      const statusClassFinal = statusColors[statusClass] || 'pending';
+      
+      card.innerHTML = `
+        <div class="booking-header">
+          <h6 class="booking-title">${escapeHtml(booking.resource_title)}</h6>
+          <span class="booking-status ${statusClassFinal}">${escapeHtml(booking.status_display)}</span>
+        </div>
+        <div class="booking-details">
+          <div class="booking-detail-item">
+            <i class="bi bi-calendar3"></i>
+            <span>${escapeHtml(booking.date)}</span>
+          </div>
+          <div class="booking-detail-item">
+            <i class="bi bi-clock"></i>
+            <span>${escapeHtml(booking.time)}</span>
+          </div>
+          <div class="booking-detail-item">
+            <i class="bi bi-geo-alt"></i>
+            <span>${escapeHtml(booking.location)}</span>
+          </div>
+        </div>
+        <div class="booking-actions">
+          <a href="/resources/${booking.resource_id}" class="action-btn">
+            <i class="bi bi-eye"></i> View Resource
+          </a>
+          <a href="/bookings/my" class="action-btn primary">
+            <i class="bi bi-calendar-event"></i> Manage Booking
+          </a>
+        </div>
+      `;
+      div.appendChild(card);
+    });
+    
+    chatContainer.appendChild(div);
+    setTimeout(() => {
+      chatContainer.scrollTo({
+        top: chatContainer.scrollHeight,
+        behavior: 'smooth'
+      });
+    }, 100);
+  }
+  
+  function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+  }
+  
+  function addResourceList(resources, flowType = 'default') {
+    if (!resources || resources.length === 0) return;
+    
+    const div = document.createElement('div');
+    div.className = 'chat-message message-assistant';
+    div.innerHTML = '<strong>📋 Resources Found:</strong>';
+    
+    resources.forEach(resource => {
+      const card = document.createElement('div');
+      card.className = 'resource-card mt-2';
+      
+      // Escape resource title for safe use in onclick
+      const safeTitle = resource.title.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+      
+      if (flowType === 'booking') {
+        // For booking flow: Only show "Select to Book" button
+        card.innerHTML = `
+          <h6>${resource.title}</h6>
+          <p class="small mb-2 text-muted">${resource.location} • Capacity: ${resource.capacity || 'N/A'}</p>
+          <div class="action-buttons">
+            <a href="/bookings/resource/${resource.id}/new" class="action-btn primary">
+              <i class="bi bi-check-circle"></i> Select to Book
+            </a>
+          </div>
+        `;
+      } else if (flowType === 'message_owner') {
+        // For message owner flow: Show "Message Owner" and "View Details"
+        card.innerHTML = `
+          <h6>${resource.title}</h6>
+          <p class="small mb-2 text-muted">${resource.location} • Capacity: ${resource.capacity || 'N/A'}</p>
+          <div class="action-buttons">
+            <a href="/messages/resource/${resource.id}/owner" class="action-btn primary" onclick="return handleMessageOwnerClick(event, ${resource.id})">
+              <i class="bi bi-chat-dots"></i> Message Owner
+            </a>
+            <a href="/resources/${resource.id}" class="action-btn">
+              <i class="bi bi-eye"></i> View Details
+            </a>
+          </div>
+        `;
+      } else {
+        // For search/other flows: Show "View Details" and "Message Owner"
+        card.innerHTML = `
+          <h6>${resource.title}</h6>
+          <p class="small mb-2 text-muted">${resource.location} • Capacity: ${resource.capacity || 'N/A'}</p>
+          <div class="action-buttons">
+            <a href="/resources/${resource.id}" class="action-btn">
+              <i class="bi bi-eye"></i> View Details
+            </a>
+            <a href="/messages/resource/${resource.id}/owner" class="action-btn primary" onclick="return handleMessageOwnerClick(event, ${resource.id})">
+              <i class="bi bi-chat-dots"></i> Message Owner
+            </a>
+          </div>
+        `;
+      }
+      div.appendChild(card);
+    });
+    
+    chatContainer.appendChild(div);
+    setTimeout(() => {
+      chatContainer.scrollTo({
+        top: chatContainer.scrollHeight,
+        behavior: 'smooth'
+      });
+    }, 100);
+  }
+  
+  // Handle message owner click with error handling
+  function handleMessageOwnerClick(event, resourceId) {
+    // Let the link work normally, but we can add error handling if needed
+    // The server will handle the owner check
+    return true;
+  }
+  
+  let selectedResourceId = null;
+  let selectedResourceTitle = null;
+  
+  // Make function globally accessible for onclick handlers
+  window.selectResourceForBooking = function(resourceId, resourceTitle) {
+    selectedResourceId = resourceId;
+    selectedResourceTitle = resourceTitle;
+    
+    addMessage(`Selected: ${resourceTitle}`, true);
+    
+    const responseText = `Great! You selected ${resourceTitle}. Redirecting you to the booking page...`;
+    addMessage(responseText);
+    
+    // Redirect to booking page immediately
+    window.location.href = `/bookings/resource/${resourceId}/new`;
+  };
+  
+  async function sendMessage(query) {
+    if (!query || !query.trim() || isLoading) return;
+    
+    const userQuery = query.trim();
+    chatInput.value = '';
+    
+    // Add user message
+    addMessage(userQuery, true);
+    
+    // Hide quick actions
+    quickActions.style.display = 'none';
+    
+    // Show loading indicator
+    showLoading();
+    chatSendBtn.disabled = true;
+    
+    try {
+      const response = await fetch('/assistant/api/chat', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ query: userQuery, use_gemini: true })
+      });
+      
+      const data = await response.json();
+      
+      // Hide loading
+      hideLoading();
+      chatSendBtn.disabled = false;
+      
+      if (data.error) {
+        addMessage('Sorry, I encountered an error. Please try again.');
+      } else {
+        addMessage(data.response_text);
+        
+        // Handle bookings display (for my_bookings intent)
+        if (data.intent === 'my_bookings' && data.bookings && data.bookings.length > 0) {
+          addBookingsList(data.bookings);
+          // Only show "View All" action, no booking actions
+          if (data.actions && data.actions.length > 0) {
+            const viewAllAction = data.actions.find(a => a.type === 'view_bookings');
+            if (viewAllAction) {
+              addActionButtons([viewAllAction]);
+            }
+          }
+        } else if (data.resources && data.resources.length > 0) {
+          // Determine flow type based on intent and booking_flow
+          let flowType = 'default';
+          if (data.booking_flow === 'select_resource' || data.booking_flow === 'select_time' || data.intent === 'book_resource') {
+            flowType = 'booking';
+          } else if (data.intent === 'message_owner' || data.intent === 'contact_owner') {
+            flowType = 'message_owner';
+          }
+          addResourceList(data.resources, flowType);
+        }
+        
+        // Only show actions if not showing bookings (bookings have their own actions)
+        if (data.actions && data.actions.length > 0 && data.intent !== 'my_bookings') {
+          addActionButtons(data.actions);
+        }
+      }
+    } catch (error) {
+      console.error('Chatbot error:', error);
+      hideLoading();
+      chatSendBtn.disabled = false;
+      addMessage('Sorry, I encountered an error. Please try again.');
+    }
+    
+    // Show quick actions again after a delay
+    setTimeout(() => {
+      quickActions.style.display = 'grid';
+    }, 1000);
+  }
+  
+  async function handleAction(action) {
+    quickActions.style.display = 'none';
+    
+    let query = '';
+    let responseText = '';
+    
+    switch(action) {
+      case 'book':
+        query = 'book a resource';
+        responseText = 'I can help you book a resource. Let me show you available resources.';
+        break;
+      case 'my-bookings':
+        query = 'my bookings';
+        responseText = 'Let me check your bookings...';
+        break;
+      case 'help':
+        responseText = 'Here\'s how to use MyCampus:\n\n' +
+          '• <strong>Book:</strong> Reserve a space - restricted resources require owner approval\n' +
+          '• <strong>My Bookings:</strong> View and manage your reservations\n\n' +
+          'You can also type any question and I\'ll help you!';
+        addMessage(responseText);
+        quickActions.style.display = 'grid';
+        return;
+    }
+    
+    addMessage(responseText);
+    
+    // Send the query to the API
+    await sendMessage(query);
+  }
+  
+  // Handle text input
+  chatInput.addEventListener('keypress', function(e) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      sendMessage(chatInput.value);
+    }
+  });
+  
+  chatSendBtn.addEventListener('click', function() {
+    sendMessage(chatInput.value);
+  });
+  
+  // Add click handlers to quick action cards
+  document.querySelectorAll('.quick-action-card').forEach(card => {
+    card.addEventListener('click', function() {
+      const action = this.dataset.action;
+      handleAction(action);
+    });
+  });
+});
+</script>
+{% endblock %}

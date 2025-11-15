@@ -1,0 +1,8 @@
+# AI Feature Validation Tests
+
+Optional tests for validating AI features:
+- Chatbot response quality tests
+- Context accuracy tests
+- Fallback mechanism tests
+- Performance benchmarks
+

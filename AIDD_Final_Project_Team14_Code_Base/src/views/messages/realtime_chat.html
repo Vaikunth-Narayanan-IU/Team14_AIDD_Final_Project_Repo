@@ -1,0 +1,450 @@
+{% extends "layouts/base.html" %}
+{% block title %}Chat with {{ owner.name }} | MyCampus{% endblock %}
+{% block head_extras %}
+  <style>
+    .chat-container {
+      height: calc(100vh - 200px);
+      display: flex;
+      flex-direction: column;
+    }
+    .message-thread {
+      flex: 1;
+      overflow-y: auto;
+      padding: 1rem;
+      background: var(--card-bg);
+      border-radius: 0.5rem;
+      margin-bottom: 1rem;
+    }
+    .message-bubble {
+      border-radius: 1rem;
+      padding: 0.75rem 1rem;
+      max-width: 70%;
+      margin-bottom: 0.75rem;
+      word-wrap: break-word;
+      animation: slideIn 0.3s ease-out;
+    }
+    @keyframes slideIn {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    .message-bubble.self {
+      margin-left: auto;
+      background: linear-gradient(120deg, #4f46e5, #7c3aed);
+      color: #fff;
+      border-bottom-right-radius: 0.25rem;
+    }
+    .message-bubble.other {
+      margin-right: auto;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      border-bottom-left-radius: 0.25rem;
+    }
+    .message-sender {
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      margin-bottom: 0.25rem;
+      opacity: 0.8;
+    }
+    .message-time {
+      font-size: 0.7rem;
+      opacity: 0.7;
+      margin-top: 0.25rem;
+    }
+    .typing-indicator {
+      display: none;
+      padding: 0.5rem 1rem;
+      color: var(--text-muted);
+      font-style: italic;
+    }
+    .typing-indicator.active {
+      display: block;
+    }
+    .chat-input-container {
+      display: flex;
+      gap: 0.75rem;
+      padding: 1rem;
+      background: var(--card-bg);
+      border-radius: 0.5rem;
+      align-items: flex-end;
+    }
+    .chat-input-container textarea {
+      flex: 1;
+      resize: none;
+      min-height: 60px;
+      max-height: 120px;
+    }
+    .chat-input-container button {
+      height: fit-content;
+      padding: 0.75rem 1.5rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .online-indicator {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      background: #10b981;
+      border-radius: 50%;
+      margin-right: 0.5rem;
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+  </style>
+{% endblock %}
+{% block content %}
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4">
+    <div>
+      <p class="text-uppercase text-muted small mb-1">Real-time Chat</p>
+      <h2 class="fw-semibold mb-0">
+        <span class="online-indicator"></span>
+        {{ owner.name }}
+      </h2>
+      {% if resource %}
+        <p class="text-muted mb-0">About: {{ resource.title }}</p>
+      {% else %}
+        <p class="text-muted mb-0">Direct conversation</p>
+      {% endif %}
+    </div>
+    <div class="d-flex gap-2">
+      {% if resource %}
+        <a class="btn btn-outline-secondary" href="{{ url_for('resources.resource_detail', resource_id=resource.resource_id) }}">
+          <i class="bi bi-arrow-left me-2"></i>Back to Resource
+        </a>
+      {% else %}
+        <a class="btn btn-outline-secondary" href="{{ url_for('messages.inbox') }}">
+          <i class="bi bi-arrow-left me-2"></i>Back to Inbox
+        </a>
+      {% endif %}
+      <a class="btn btn-outline-primary" href="{{ url_for('messages.inbox') }}">
+        <i class="bi bi-inbox me-2"></i>All Messages
+      </a>
+    </div>
+  </div>
+
+  <div class="card glass-panel shadow-sm chat-container">
+    <div id="messageThread" class="message-thread">
+      {% if messages %}
+        {% for m in messages %}
+          <div class="message-bubble {% if m.sender_id == current_user.user_id %}self{% else %}other{% endif %}">
+            <div class="message-sender">{{ m.sender.name }}</div>
+            <div>{{ m.body }}</div>
+            <div class="message-time">{{ m.created_at.strftime("%I:%M %p") }}</div>
+          </div>
+        {% endfor %}
+      {% else %}
+        <div class="text-center text-muted py-5">
+          <i class="bi bi-chat-dots" style="font-size: 3rem; opacity: 0.3;"></i>
+          <p class="mt-3">No messages yet. Start the conversation!</p>
+        </div>
+      {% endif %}
+      <div class="typing-indicator" id="typingIndicator">
+        {{ owner.name }} is typing...
+      </div>
+    </div>
+    
+    <form method="post" id="messageForm" novalidate action="{% if resource %}{{ url_for('messages.resource_owner_chat', resource_id=resource.resource_id) }}{% else %}{{ url_for('messages.direct_conversation', other_user_id=owner.user_id) }}{% endif %}">
+      {{ form.hidden_tag() }}
+      {% if resource %}
+        <input type="hidden" name="resource_id" value="{{ resource.resource_id }}">
+      {% endif %}
+      <div class="chat-input-container">
+        {{ form.body(class="form-control", id="messageBody", placeholder="Type your message...", rows="2", required=True, minlength="1", maxlength="2000") }}
+        <button type="submit" class="btn btn-primary d-flex align-items-center gap-2" id="sendButton" style="min-width: 100px;">
+          <i class="bi bi-send-fill"></i>
+          <span>Send</span>
+        </button>
+      </div>
+    </form>
+  </div>
+{% endblock %}
+{% block scripts %}
+  <script>
+    const threadEl = document.getElementById('messageThread');
+    const messageForm = document.getElementById('messageForm');
+    const messageBody = document.getElementById('messageBody');
+    const sendButton = document.getElementById('sendButton');
+    const typingIndicator = document.getElementById('typingIndicator');
+    
+    // Get last message ID - initialize properly
+    // Use -1 as default so first message (id >= 1) is always detected
+    let lastMessageId = -1;
+    {% if messages and messages|length > 0 %}
+    lastMessageId = {{ messages[-1].message_id }};
+    {% endif %}
+    
+    let isTyping = false;
+    let pollInterval;
+    let isInitialLoad = true;
+
+    // Set thread URL based on context
+    let threadUrl;
+    {% if resource %}
+    threadUrl = "{{ url_for('messages.resource_owner_chat', resource_id=resource.resource_id) }}?format=json";
+    {% else %}
+    threadUrl = "{{ url_for('messages.direct_conversation', other_user_id=owner.user_id) }}?format=json";
+    {% endif %}
+    
+    function scrollToBottom() {
+      threadEl.scrollTop = threadEl.scrollHeight;
+    }
+    
+    function escapeHtml(unsafe) {
+      return unsafe
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+    
+    function formatTime(timestamp) {
+      const date = new Date(timestamp);
+      return date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    }
+    
+    async function refreshMessages() {
+      try {
+        const resp = await fetch(threadUrl, { 
+          headers: { 'Accept': 'application/json' },
+          cache: 'no-cache',
+          credentials: 'same-origin'
+        });
+        if (!resp.ok) {
+          console.warn('Failed to fetch messages:', resp.status);
+          return;
+        }
+        const data = await resp.json();
+        
+        // On initial load, set lastMessageId to the highest message ID
+        if (isInitialLoad) {
+          if (data.length > 0) {
+            lastMessageId = Math.max(...data.map(msg => msg.id));
+          } else {
+            // No messages yet - set to -1 so we catch the first message (id will be >= 1)
+            lastMessageId = -1;
+          }
+          isInitialLoad = false;
+          // Don't render messages on initial load since they're already rendered server-side
+          // But immediately check again for any messages that arrived during page load
+          // This ensures we catch the first message even if it arrives right after page load
+          setTimeout(refreshMessages, 200);
+          return;
+        }
+        
+        // Only update if there are new messages
+        // Use >= instead of > to be extra safe, but filter should handle it
+        const newMessages = data.filter(msg => msg.id > lastMessageId);
+        if (newMessages.length > 0) {
+          // Remove the "no messages" placeholder if it exists
+          const noMessagesPlaceholder = threadEl.querySelector('.text-center.text-muted');
+          if (noMessagesPlaceholder) {
+            noMessagesPlaceholder.remove();
+          }
+          
+          newMessages.forEach(msg => {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message-bubble ${msg.is_self ? 'self' : 'other'}`;
+            messageDiv.innerHTML = `
+              <div class="message-sender">${escapeHtml(msg.sender)}</div>
+              <div>${escapeHtml(msg.body)}</div>
+              <div class="message-time">${formatTime(msg.timestamp)}</div>
+            `;
+            threadEl.insertBefore(messageDiv, typingIndicator);
+            lastMessageId = Math.max(lastMessageId, msg.id);
+          });
+          scrollToBottom();
+          
+          // Show notification for new messages from others
+          if (newMessages.some(msg => !msg.is_self)) {
+            if (Notification.permission === 'granted') {
+              new Notification(`New message from ${newMessages[0].sender}`, {
+                body: newMessages[0].body.substring(0, 50) + '...',
+                icon: '/static/favicon.ico'
+              });
+            }
+          }
+        }
+      } catch (err) {
+        console.warn('Message refresh failed', err);
+      }
+    }
+    
+    // Start polling immediately and then every 1 second for better responsiveness
+    refreshMessages(); // Initial fetch
+    pollInterval = setInterval(refreshMessages, 1000);
+    
+    // Request notification permission
+    if ('Notification' in window && Notification.permission === 'default') {
+      Notification.requestPermission();
+    }
+    
+    // Handle form submission with AJAX
+    messageForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      
+      // Get the message text directly from the textarea
+      const messageText = messageBody.value.trim();
+      
+      // Validate message before sending
+      if (!messageText) {
+        alert('Please enter a message before sending.');
+        messageBody.focus();
+        return;
+      }
+      
+      if (messageText.length > 2000) {
+        alert('Message is too long. Maximum 2000 characters allowed.');
+        messageBody.focus();
+        return;
+      }
+      
+      // Disable form while sending
+      sendButton.disabled = true;
+      messageBody.disabled = true;
+      
+      // Show sending indicator
+      const sendingText = sendButton.innerHTML;
+      sendButton.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+      
+      try {
+        // Use the actual form's FormData to ensure all fields are included
+        const formData = new FormData(messageForm);
+        
+        // Explicitly set the body field to ensure it's included
+        // This is critical - sometimes FormData doesn't capture textarea values correctly
+        formData.set('body', messageText);
+        
+        // Verify form data before sending
+        console.log('Form data being sent:');
+        const formDataEntries = [];
+        for (const [key, value] of formData.entries()) {
+          if (key === 'csrf_token') {
+            console.log(`  ${key}: ${value.substring(0, 15)}...`);
+            formDataEntries.push(`${key}: ${value.substring(0, 15)}...`);
+          } else {
+            console.log(`  ${key}: ${value}`);
+            formDataEntries.push(`${key}: ${value}`);
+          }
+        }
+        
+        // Double-check body is in form data
+        if (!formData.has('body') || !formData.get('body')) {
+          console.error('ERROR: Body field is missing from FormData!');
+          alert('Error: Message body is missing. Please try again.');
+          sendButton.disabled = false;
+          sendButton.innerHTML = sendingText;
+          messageBody.disabled = false;
+          return;
+        }
+        
+        const response = await fetch(messageForm.action, {
+          method: 'POST',
+          body: formData,
+          headers: {
+            'Accept': 'application/json'
+          }
+        });
+        
+        console.log('Response status:', response.status);
+        console.log('Response content-type:', response.headers.get('content-type'));
+        
+        // Check if response is JSON
+        const contentType = response.headers.get('content-type');
+        if (contentType && contentType.includes('application/json')) {
+          const data = await response.json();
+          
+          if (response.ok && data.success) {
+            messageBody.value = '';
+            messageBody.style.height = 'auto';
+            // Refresh messages immediately after sending
+            await refreshMessages();
+            // Also trigger a refresh after a short delay to catch any race conditions
+            setTimeout(refreshMessages, 500);
+          } else {
+            // Show specific error message if available
+            let errorMsg = 'Failed to send message. Please try again.';
+            if (data.errors) {
+              // Handle validation errors - show all field errors
+              const errorList = [];
+              for (const [field, error] of Object.entries(data.errors)) {
+                errorList.push(`${field}: ${error}`);
+              }
+              errorMsg = `Validation failed:\n${errorList.join('\n')}`;
+              console.error('Validation errors:', data.errors);
+            } else if (data.error) {
+              errorMsg = data.error;
+            } else if (data.message) {
+              errorMsg = data.message;
+            }
+            console.error('Message send error:', data);
+            alert(errorMsg);
+          }
+        } else {
+          // If not JSON, check if it's a redirect or error
+          if (response.ok) {
+            // Success but not JSON - refresh the page
+            window.location.reload();
+          } else {
+            const text = await response.text();
+            console.error('Server error response:', response.status, text);
+            alert('Failed to send message. Please check your connection and try again.');
+          }
+        }
+      } catch (err) {
+        console.error('Send failed', err);
+        alert('Failed to send message. Please check your connection and try again.');
+      } finally {
+        sendButton.disabled = false;
+        sendButton.innerHTML = sendingText;
+        messageBody.disabled = false;
+        messageBody.focus();
+      }
+    });
+    
+    // Auto-resize textarea
+    messageBody.addEventListener('input', function() {
+      this.style.height = 'auto';
+      this.style.height = Math.min(this.scrollHeight, 120) + 'px';
+    });
+    
+    // Initial scroll
+    scrollToBottom();
+    
+    // Cleanup on page unload
+    window.addEventListener('beforeunload', () => {
+      clearInterval(pollInterval);
+    });
+    
+    // Also start polling when page becomes visible (handles tab switching)
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) {
+        refreshMessages();
+      }
+    });
+    
+    // Additional immediate checks to catch first message
+    // Multiple quick checks ensure we don't miss messages that arrive right after page load
+    setTimeout(() => {
+      if (!isInitialLoad) {
+        refreshMessages();
+      }
+    }, 500);
+    
+    setTimeout(() => {
+      if (!isInitialLoad) {
+        refreshMessages();
+      }
+    }, 1200);
+  </script>
+{% endblock %}
+

@@ -1,0 +1,96 @@
+{% extends "layouts/base.html" %}
+{% block title %}My Bookings | MyCampus{% endblock %}
+{% block content %}
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4">
+    <div>
+      <p class="text-uppercase text-muted small mb-1">Bookings</p>
+      <h2 class="fw-semibold">All reservations</h2>
+    </div>
+    <div class="d-flex gap-2">
+      <a class="btn btn-outline-primary" href="{{ url_for('bookings.calendar_view') }}">Calendar view</a>
+      <a class="btn btn-primary" href="{{ url_for('resources.list_resources') }}">Book a resource</a>
+      <a class="btn btn-outline-secondary" href="{{ url_for('bookings.ical_export_my') }}">
+        <i class="bi bi-download me-1"></i>Export iCal
+      </a>
+    </div>
+  </div>
+  {% if bookings %}
+    <div class="table-responsive glass-panel">
+      <table class="table align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Resource</th>
+            <th>Start</th>
+            <th>End</th>
+            <th>Status</th>
+            <th>Recurrence</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for b in bookings %}
+            <tr>
+              <td>{{ b.resource.title }}</td>
+              <td>{{ b.start_time.strftime("%b %d, %Y %I:%M %p") }}</td>
+              <td>{{ b.end_time.strftime("%b %d, %Y %I:%M %p") }}</td>
+              <td><span class="badge bg-secondary text-uppercase">{{ b.status }}</span></td>
+              <td>{{ b.recurrence_rule or 'Single' }}</td>
+              <td class="text-end">
+                <a href="{{ url_for('messages.booking_thread', booking_id=b.booking_id) }}" class="btn btn-sm btn-outline-secondary">Messages</a>
+                {% if b.review %}
+                  <span class="badge bg-success-subtle text-success-emphasis ms-2">Resource {{ b.review.rating }}/5</span>
+                  {% if b.review.host_rating %}
+                    <span class="badge bg-info-subtle text-info-emphasis ms-1">Host {{ b.review.host_rating }}/5</span>
+                  {% endif %}
+                {% elif b.booking_id in reviewable_ids %}
+                  <a href="{{ url_for('reviews.new_review', booking_id=b.booking_id) }}" class="btn btn-sm btn-outline-primary">Leave review</a>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="glass-panel p-5 text-center text-muted">
+      You have no bookings yet. Visit the resources catalog to schedule your first one.
+    </div>
+  {% endif %}
+  
+  {% if waitlist_entries %}
+    <div class="mt-4">
+      <h3 class="mb-3">My Waitlist</h3>
+      <div class="table-responsive glass-panel">
+        <table class="table align-middle mb-0">
+          <thead>
+            <tr>
+              <th>Resource</th>
+              <th>Requested Time</th>
+              <th>Status</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for entry in waitlist_entries %}
+              <tr>
+                <td>{{ entry.resource.title }}</td>
+                <td>
+                  {{ entry.requested_start.strftime("%b %d, %Y") }}<br>
+                  <small class="text-muted">{{ entry.requested_start.strftime("%I:%M %p") }} - {{ entry.requested_end.strftime("%I:%M %p") }}</small>
+                </td>
+                <td>
+                  <span class="badge bg-warning text-dark">On Waitlist</span>
+                </td>
+                <td class="text-end">
+                  <form method="post" action="{{ url_for('bookings.remove_from_waitlist', waitlist_id=entry.waitlist_id) }}" style="display: inline;" onsubmit="return confirm('Remove yourself from the waitlist?');">
+                    <button type="submit" class="btn btn-sm btn-outline-danger">Remove</button>
+                  </form>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  {% endif %}
+{% endblock %}

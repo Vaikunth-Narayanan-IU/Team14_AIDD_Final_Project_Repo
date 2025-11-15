@@ -1,0 +1,60 @@
+{% extends "layouts/base.html" %}
+{% block title %}Manage Resources | Admin{% endblock %}
+{% block content %}
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <p class="text-uppercase text-muted small mb-1">Administration</p>
+      <h2 class="fw-semibold">Resources</h2>
+    </div>
+    {% if current_user.role == 'admin' %}
+      <a href="{{ url_for('resources.resource_create') }}" class="btn btn-primary">New resource</a>
+    {% endif %}
+  </div>
+  <div class="table-responsive glass-panel">
+    <table class="table align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Title</th>
+          <th>Owner</th>
+          <th>Status</th>
+          <th>Restricted</th>
+          <th>Created</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for resource in resources %}
+          <tr>
+            <td>
+              <strong>{{ resource.title }}</strong>
+              <div class="text-muted small">{{ resource.category or 'Uncategorized' }}</div>
+            </td>
+            <td>{{ resource.owner.name if resource.owner else 'Unassigned' }}</td>
+            <td>
+              <form method="post" action="{{ url_for('admin.update_resource_status', resource_id=resource.resource_id) }}" class="d-inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <select class="form-select form-select-sm" name="status" onchange="this.form.submit()">
+                  {% for status in ['draft','published','archived'] %}
+                    <option value="{{ status }}" {% if resource.status == status %}selected{% endif %}>{{ status.title() }}</option>
+                  {% endfor %}
+                </select>
+              </form>
+            </td>
+            <td>
+              {% if resource.is_restricted %}
+                <span class="badge bg-warning text-dark">Restricted</span>
+              {% else %}
+                <span class="badge bg-success">Open</span>
+              {% endif %}
+            </td>
+            <td>{{ resource.created_at.strftime("%b %d, %Y") if resource.created_at else '—' }}</td>
+            <td class="text-end">
+              <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('resources.resource_detail', resource_id=resource.resource_id) }}">View</a>
+              <a class="btn btn-outline-primary btn-sm" href="{{ url_for('resources.resource_edit', resource_id=resource.resource_id) }}">Edit</a>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endblock %}

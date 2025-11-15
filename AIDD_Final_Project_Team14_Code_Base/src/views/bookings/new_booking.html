@@ -1,0 +1,607 @@
+{% extends "layouts/base.html" %}
+{% block title %}Book {{ resource.title }} | MyCampus{% endblock %}
+{% block head_extras %}
+<style>
+  .slot-calendar {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 0.5rem;
+    margin-top: 1rem;
+  }
+  .slot-day {
+    border: 1px solid var(--glass-border);
+    border-radius: 0.5rem;
+    padding: 0.5rem;
+    background: var(--card-bg);
+  }
+  .slot-day-header {
+    font-weight: 600;
+    font-size: 0.875rem;
+    margin-bottom: 0.5rem;
+    text-align: center;
+  }
+  .time-slot {
+    padding: 0.5rem;
+    margin: 0.25rem 0;
+    border-radius: 0.25rem;
+    font-size: 0.75rem;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    border: 1px solid transparent;
+  }
+  .time-slot.available {
+    background: #d1fae5;
+    color: #065f46;
+    border-color: #10b981;
+  }
+  .time-slot.available:hover {
+    background: #10b981;
+    color: white;
+    transform: scale(1.05);
+  }
+  .time-slot.taken {
+    background: #fee2e2;
+    color: #991b1b;
+    cursor: not-allowed;
+    opacity: 0.7;
+  }
+  .time-slot.waitlist {
+    background: #fef3c7;
+    color: #92400e;
+    border-color: #f59e0b;
+  }
+  .time-slot.waitlist-me {
+    background: #dbeafe;
+    color: #1e40af;
+    border-color: #3b82f6;
+  }
+  .time-slot.past {
+    background: #f3f4f6;
+    color: #6b7280;
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+  .time-slot.selected {
+    background: #4f46e5 !important;
+    color: white !important;
+    border: 2px solid #4f46e5;
+    box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.3);
+    font-weight: 600;
+  }
+  .selected-slots-info {
+    background: linear-gradient(135deg, #e0e7ff 0%, #c7d2fe 100%);
+    border: 2px solid #4f46e5;
+    border-radius: 0.5rem;
+    padding: 1rem;
+    margin-top: 1rem;
+    display: none;
+  }
+  .selected-slots-info.active {
+    display: block;
+  }
+  .selected-slots-info h6 {
+    color: #4f46e5;
+    font-weight: 600;
+    margin-bottom: 0.5rem;
+  }
+  .selected-slots-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+  }
+  .selected-slot-badge {
+    background: white;
+    color: #4f46e5;
+    padding: 0.25rem 0.75rem;
+    border-radius: 1rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    border: 1px solid #4f46e5;
+  }
+  .slot-legend {
+    display: flex;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin-top: 1rem;
+    padding: 1rem;
+    background: var(--card-bg);
+    border-radius: 0.5rem;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.875rem;
+  }
+  .legend-color {
+    width: 20px;
+    height: 20px;
+    border-radius: 0.25rem;
+    border: 1px solid rgba(0,0,0,0.1);
+  }
+</style>
+{% endblock %}
+{% block content %}
+  <div class="row g-4">
+    <div class="col-lg-7">
+      <div class="card glass-panel shadow-sm">
+        <div class="card-body">
+          <p class="text-uppercase text-muted small mb-1">Booking</p>
+          <h2 class="fw-semibold">{{ resource.title }}</h2>
+          
+          <!-- Slot Availability Calendar -->
+          <div class="mt-4">
+            <h5>Available Time Slots</h5>
+            <p class="text-muted small">Click on available slots to select multiple time slots. Selected slots will automatically update the start and end times.</p>
+            <div id="selectedSlotsInfo" class="selected-slots-info">
+              <h6><i class="bi bi-check-circle-fill me-2"></i>Selected Slots (<span id="selectedCount">0</span>)</h6>
+              <div class="selected-slots-list" id="selectedSlotsList"></div>
+              <button type="button" class="btn btn-sm btn-outline-danger mt-2" id="clearAllBtn">
+                <i class="bi bi-x-circle"></i> Clear All
+              </button>
+            </div>
+            <div id="slotCalendar" class="slot-calendar">
+              <div class="text-center p-4">
+                <div class="spinner-border text-primary" role="status">
+                  <span class="visually-hidden">Loading...</span>
+                </div>
+                <p class="mt-2 text-muted">Loading availability...</p>
+              </div>
+            </div>
+            <div class="slot-legend">
+              <div class="legend-item">
+                <div class="legend-color" style="background: #d1fae5;"></div>
+                <span>Available</span>
+              </div>
+              <div class="legend-item">
+                <div class="legend-color" style="background: #fee2e2;"></div>
+                <span>Taken</span>
+              </div>
+              <div class="legend-item">
+                <div class="legend-color" style="background: #fef3c7;"></div>
+                <span>Waitlist (Others)</span>
+              </div>
+              <div class="legend-item">
+                <div class="legend-color" style="background: #dbeafe;"></div>
+                <span>You're on Waitlist</span>
+              </div>
+            </div>
+          </div>
+          
+          <form method="post" novalidate class="mt-4" id="bookingForm">
+            {{ form.hidden_tag() }}
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label" for="{{ form.start_time.id }}">Start</label>
+                {{ form.start_time(class="form-control") }}
+                {% if form.start_time.errors %}<div class="text-danger small">{{ form.start_time.errors[0] }}</div>{% endif %}
+              </div>
+              <div class="col-md-6">
+                <label class="form-label" for="{{ form.end_time.id }}">End</label>
+                {{ form.end_time(class="form-control") }}
+                {% if form.end_time.errors %}<div class="text-danger small">{{ form.end_time.errors[0] }}</div>{% endif %}
+              </div>
+              <div class="col-md-6">
+                <label class="form-label" for="{{ form.recurrence_frequency.id }}">Recurrence</label>
+                {{ form.recurrence_frequency(class="form-select") }}
+              </div>
+              <div class="col-md-6">
+                <label class="form-label" for="{{ form.recurrence_count.id }}">Occurrences</label>
+                {{ form.recurrence_count(class="form-control", min="1", max="10") }}
+              </div>
+            </div>
+            
+            {% if not is_available and form.start_time.data and form.end_time.data %}
+            <div class="alert alert-warning mt-3">
+              <strong>This time slot is not available.</strong>
+              <div class="mt-2">
+                <form method="post" action="{{ url_for('bookings.join_waitlist', resource_id=resource.resource_id) }}" style="display: inline;">
+                  <input type="hidden" name="start_time" value="{{ form.start_time.data.isoformat() }}">
+                  <input type="hidden" name="end_time" value="{{ form.end_time.data.isoformat() }}">
+                  <button type="submit" class="btn btn-warning btn-sm">
+                    <i class="bi bi-clock-history"></i> Join Waitlist
+                  </button>
+                </form>
+              </div>
+            </div>
+            {% endif %}
+            
+            <div class="d-flex justify-content-between align-items-center mt-4">
+              <a href="{{ url_for('resources.resource_detail', resource_id=resource.resource_id) }}" class="btn btn-outline-secondary">Cancel</a>
+              {{ form.submit(class="btn btn-primary btn-lg") }}
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-5">
+      <div class="card glass-panel shadow-sm mb-4">
+        <div class="card-body">
+          <h5 class="mb-3">Upcoming bookings</h5>
+          {% if upcoming %}
+            <ul class="list-unstyled mb-0">
+              {% for b in upcoming %}
+                <li class="mb-2">
+                  <div class="small text-muted">{{ b.start_time.strftime("%b %d, %Y") }}</div>
+                  <div>{{ b.start_time.strftime("%I:%M %p") }} – {{ b.end_time.strftime("%I:%M %p") }}</div>
+                  <span class="badge bg-secondary text-uppercase">{{ b.status }}</span>
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="text-muted mb-0">No upcoming reservations on this resource.</p>
+          {% endif %}
+        </div>
+      </div>
+      <div class="card glass-panel shadow-sm">
+        <div class="card-body">
+          <h5 class="mb-2">Booking tips</h5>
+          <ul class="text-muted small mb-0">
+            <li>Click on multiple available time slots to select them. The start and end times will update automatically.</li>
+            <li>Selected slots are highlighted in blue. Click again to deselect.</li>
+            <li>If a slot is taken, you can join the waitlist to be notified when it becomes available.</li>
+            <li>Requests for restricted resources will notify the owning staff for approval.</li>
+            <li>Recurring bookings are limited to 10 occurrences to minimize conflicts.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  const resourceId = {{ resource.resource_id }};
+  const calendarEl = document.getElementById('slotCalendar');
+  const startTimeInput = document.getElementById('{{ form.start_time.id }}');
+  const endTimeInput = document.getElementById('{{ form.end_time.id }}');
+  const selectedSlotsInfo = document.getElementById('selectedSlotsInfo');
+  const selectedSlotsList = document.getElementById('selectedSlotsList');
+  const selectedCountEl = document.getElementById('selectedCount');
+  let selectedSlots = new Set(); // Store selected slot start times as strings
+  let allSlots = []; // Store all slot data for reference
+  
+  // Verify input elements exist
+  if (!startTimeInput || !endTimeInput) {
+    console.error('Could not find form input elements:', {
+      startTimeId: '{{ form.start_time.id }}',
+      endTimeId: '{{ form.end_time.id }}',
+      startTimeFound: !!startTimeInput,
+      endTimeFound: !!endTimeInput
+    });
+  }
+  
+  // Load availability slots
+  fetch(`/bookings/api/resource/${resourceId}/availability?days=7`)
+    .then(res => {
+      if (!res.ok) {
+        return res.json().then(err => {
+          throw new Error(err.error || `HTTP ${res.status}: ${res.statusText}`);
+        });
+      }
+      return res.json();
+    })
+    .then(data => {
+      if (data.error) {
+        throw new Error(data.error);
+      }
+      if (!data.slots || !Array.isArray(data.slots)) {
+        throw new Error('Invalid response format');
+      }
+      allSlots = data.slots; // Store all slots for reference
+      renderCalendar(data.slots);
+    })
+    .catch(err => {
+      console.error('Error loading availability:', err);
+      calendarEl.innerHTML = `
+        <div class="text-center p-4">
+          <div class="alert alert-warning">
+            <h6>Unable to load availability</h6>
+            <p class="mb-2">${err.message || 'Please try refreshing the page.'}</p>
+            <button class="btn btn-sm btn-primary" onclick="location.reload()">Refresh Page</button>
+          </div>
+        </div>
+      `;
+    });
+  
+  function renderCalendar(slots) {
+    if (!slots || slots.length === 0) {
+      calendarEl.innerHTML = `
+        <div class="text-center p-4">
+          <div class="alert alert-info">
+            <p class="mb-0">No availability data available. You can still book using the form below.</p>
+          </div>
+        </div>
+      `;
+      return;
+    }
+    
+    // Group slots by date
+    const slotsByDate = {};
+    slots.forEach(slot => {
+      if (!slot || !slot.start) return;
+      try {
+        const date = new Date(slot.start).toDateString();
+        if (!slotsByDate[date]) {
+          slotsByDate[date] = [];
+        }
+        slotsByDate[date].push(slot);
+      } catch (e) {
+        console.warn('Invalid slot data:', slot);
+      }
+    });
+    
+    // Get dates for next 7 days
+    const dates = Object.keys(slotsByDate).sort();
+    const daysOfWeek = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    
+    if (dates.length === 0) {
+      calendarEl.innerHTML = `
+        <div class="text-center p-4">
+          <div class="alert alert-info">
+            <p class="mb-0">No slots available for the selected period. You can still book using the form below.</p>
+          </div>
+        </div>
+      `;
+      return;
+    }
+    
+    calendarEl.innerHTML = '';
+    
+    dates.forEach(dateStr => {
+      const date = new Date(dateStr);
+      const daySlots = slotsByDate[dateStr];
+      
+      const dayEl = document.createElement('div');
+      dayEl.className = 'slot-day';
+      
+      const header = document.createElement('div');
+      header.className = 'slot-day-header';
+      header.textContent = `${daysOfWeek[date.getDay()]} ${date.getDate()}`;
+      dayEl.appendChild(header);
+      
+      // Group slots by hour
+      const hourSlots = {};
+      daySlots.forEach(slot => {
+        const hour = new Date(slot.start).getHours();
+        if (!hourSlots[hour]) {
+          hourSlots[hour] = [];
+        }
+        hourSlots[hour].push(slot);
+      });
+      
+      // Render hourly slots
+      Object.keys(hourSlots).sort((a, b) => a - b).forEach(hour => {
+        const slot = hourSlots[hour][0];
+        const slotEl = document.createElement('div');
+        slotEl.className = `time-slot ${slot.status}`;
+        slotEl.setAttribute('data-slot-start', slot.start);
+        
+        const time = new Date(slot.start);
+        const timeStr = time.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+        slotEl.textContent = timeStr;
+        slotEl.title = getSlotTooltip(slot);
+        
+        if (slot.status === 'available') {
+          slotEl.addEventListener('click', () => toggleSlotSelection(slot));
+          // Mark as selected if already in selectedSlots
+          if (selectedSlots.has(slot.start)) {
+            slotEl.classList.add('selected');
+          }
+        } else if (slot.status === 'waitlist' || slot.status === 'taken') {
+          slotEl.addEventListener('click', () => joinWaitlistForSlot(slot));
+        }
+        
+        dayEl.appendChild(slotEl);
+      });
+      
+      calendarEl.appendChild(dayEl);
+    });
+  }
+  
+  function getSlotTooltip(slot) {
+    switch(slot.status) {
+      case 'available':
+        return 'Click to select this time slot';
+      case 'taken':
+        return `Booked by ${slot.booked_by || 'someone'}`;
+      case 'waitlist':
+        return 'Others are on waitlist. Click to join waitlist.';
+      case 'waitlist_me':
+        return 'You are on the waitlist for this slot';
+      case 'past':
+        return 'This time has passed';
+      default:
+        return '';
+    }
+  }
+  
+  function toggleSlotSelection(slot) {
+    const slotStartStr = slot.start;
+    const slotEl = document.querySelector(`.time-slot[data-slot-start="${slotStartStr}"]`);
+    
+    if (selectedSlots.has(slotStartStr)) {
+      // Deselect
+      selectedSlots.delete(slotStartStr);
+      if (slotEl) slotEl.classList.remove('selected');
+    } else {
+      // Select
+      selectedSlots.add(slotStartStr);
+      if (slotEl) slotEl.classList.add('selected');
+    }
+    
+    // Update form fields immediately
+    updateFormFields();
+    updateSelectedSlotsDisplay();
+    
+    // Force a visual update of the form fields
+    if (startTimeInput && endTimeInput) {
+      startTimeInput.style.borderColor = selectedSlots.size > 0 ? '#4f46e5' : '';
+      endTimeInput.style.borderColor = selectedSlots.size > 0 ? '#4f46e5' : '';
+    }
+  }
+  
+  function updateFormFields() {
+    // Ensure input elements exist
+    if (!startTimeInput || !endTimeInput) {
+      console.error('Form input elements not found');
+      return;
+    }
+    
+    if (selectedSlots.size === 0) {
+      // Clear fields if no slots selected
+      startTimeInput.value = '';
+      endTimeInput.value = '';
+      return;
+    }
+    
+    // Get all selected slot objects
+    const selectedSlotObjects = allSlots.filter(s => selectedSlots.has(s.start) && s.status === 'available');
+    
+    if (selectedSlotObjects.length === 0) {
+      console.warn('No valid selected slots found');
+      return;
+    }
+    
+    // Sort by start time
+    selectedSlotObjects.sort((a, b) => new Date(a.start) - new Date(b.start));
+    
+    // Find earliest start and latest end
+    let earliestStart = new Date(selectedSlotObjects[0].start);
+    let latestEnd = new Date(selectedSlotObjects[0].end);
+    
+    selectedSlotObjects.forEach(slot => {
+      const slotStart = new Date(slot.start);
+      const slotEnd = new Date(slot.end);
+      if (slotStart < earliestStart) {
+        earliestStart = new Date(slotStart);
+      }
+      if (slotEnd > latestEnd) {
+        latestEnd = new Date(slotEnd);
+      }
+    });
+    
+    // Format for datetime-local input (YYYY-MM-DDTHH:mm)
+    // datetime-local expects local time, so we use the Date object directly
+    const formatDateTime = (date) => {
+      // Get local time components
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, '0');
+      const day = String(date.getDate()).padStart(2, '0');
+      const hours = String(date.getHours()).padStart(2, '0');
+      const minutes = String(date.getMinutes()).padStart(2, '0');
+      return `${year}-${month}-${day}T${hours}:${minutes}`;
+    };
+    
+    const startValue = formatDateTime(earliestStart);
+    const endValue = formatDateTime(latestEnd);
+    
+    // Update the input fields
+    // Use requestAnimationFrame to ensure DOM is ready
+    requestAnimationFrame(() => {
+      startTimeInput.value = startValue;
+      endTimeInput.value = endValue;
+      
+      // Trigger change event to notify form handlers
+      const changeEvent = new Event('change', { bubbles: true, cancelable: true });
+      startTimeInput.dispatchEvent(changeEvent);
+      endTimeInput.dispatchEvent(changeEvent);
+      
+      // Also trigger input event for real-time validation
+      const inputEvent = new Event('input', { bubbles: true, cancelable: true });
+      startTimeInput.dispatchEvent(inputEvent);
+      endTimeInput.dispatchEvent(inputEvent);
+      
+      // Debug logging
+      console.log('Updated form fields:', {
+        selectedCount: selectedSlots.size,
+        startTime: startValue,
+        endTime: endValue,
+        startTimeInputValue: startTimeInput.value,
+        endTimeInputValue: endTimeInput.value,
+        earliestSlot: selectedSlotObjects[0].start,
+        latestSlot: selectedSlotObjects[selectedSlotObjects.length - 1].end
+      });
+    });
+  }
+  
+  function updateSelectedSlotsDisplay() {
+    const count = selectedSlots.size;
+    selectedCountEl.textContent = count;
+    
+    if (count === 0) {
+      selectedSlotsInfo.classList.remove('active');
+      selectedSlotsList.innerHTML = '';
+      return;
+    }
+    
+    selectedSlotsInfo.classList.add('active');
+    
+    // Get selected slot objects and sort by time
+    const selectedSlotObjects = allSlots.filter(s => selectedSlots.has(s.start) && s.status === 'available');
+    selectedSlotObjects.sort((a, b) => new Date(a.start) - new Date(b.start));
+    
+    selectedSlotsList.innerHTML = '';
+    selectedSlotObjects.forEach(slot => {
+      const startTime = new Date(slot.start);
+      const endTime = new Date(slot.end);
+      const timeStr = startTime.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+      const endTimeStr = endTime.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+      const dateStr = startTime.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+      
+      const badge = document.createElement('span');
+      badge.className = 'selected-slot-badge';
+      badge.textContent = `${dateStr} ${timeStr}-${endTimeStr}`;
+      badge.setAttribute('data-slot-start', slot.start);
+      badge.style.cursor = 'pointer';
+      badge.title = 'Click to deselect';
+      badge.addEventListener('click', () => toggleSlotSelection(slot));
+      
+      selectedSlotsList.appendChild(badge);
+    });
+  }
+  
+  function clearAllSelections() {
+    selectedSlots.clear();
+    document.querySelectorAll('.time-slot.selected').forEach(el => {
+      el.classList.remove('selected');
+    });
+    updateFormFields();
+    updateSelectedSlotsDisplay();
+  }
+  
+  // Attach event listener to Clear All button
+  const clearAllBtn = document.getElementById('clearAllBtn');
+  if (clearAllBtn) {
+    clearAllBtn.addEventListener('click', clearAllSelections);
+  }
+  
+  function joinWaitlistForSlot(slot) {
+    if (confirm('Would you like to join the waitlist for this time slot? You\'ll be notified if it becomes available.')) {
+      const form = document.createElement('form');
+      form.method = 'POST';
+      form.action = `/bookings/resource/${resourceId}/waitlist`;
+      
+      const startInput = document.createElement('input');
+      startInput.type = 'hidden';
+      startInput.name = 'start_time';
+      startInput.value = slot.start;
+      
+      const endInput = document.createElement('input');
+      endInput.type = 'hidden';
+      endInput.name = 'end_time';
+      endInput.value = slot.end;
+      
+      form.appendChild(startInput);
+      form.appendChild(endInput);
+      document.body.appendChild(form);
+      form.submit();
+    }
+  }
+  
+});
+</script>
+{% endblock %}

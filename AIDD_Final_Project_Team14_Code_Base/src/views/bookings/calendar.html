@@ -1,0 +1,77 @@
+{% extends "layouts/base.html" %}
+{% block title %}My Booking Calendar | MyCampus{% endblock %}
+{% block content %}
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4">
+    <div>
+      <p class="text-uppercase text-muted small mb-1">Schedule</p>
+      <h2 class="fw-semibold">My bookings</h2>
+    </div>
+    <a href="{{ url_for('resources.list_resources') }}" class="btn btn-outline-primary">Browse resources</a>
+  </div>
+
+  {% if bookings %}
+    <div class="calendar-grid glass-panel p-3 mb-4">
+      <div class="row g-3">
+        {% for day, items in grouped %}
+          <div class="col-md-4 col-lg-3">
+            <div class="card h-100 shadow-sm">
+              <div class="card-header bg-transparent">
+                <strong>{{ day.strftime("%A") }}</strong>
+                <div class="text-muted small">{{ day.strftime("%b %d, %Y") }}</div>
+              </div>
+              <ul class="list-group list-group-flush">
+                {% for booking in items %}
+                  <li class="list-group-item">
+                    <div class="fw-semibold">{{ booking.resource.title }}</div>
+                    <div class="small text-muted">
+                      {{ booking.start_time.strftime("%I:%M %p") }} – {{ booking.end_time.strftime("%I:%M %p") }}
+                    </div>
+                    <span class="badge bg-secondary text-uppercase">{{ booking.status }}</span>
+                  </li>
+                {% endfor %}
+              </ul>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="card glass-panel">
+      <div class="card-body">
+        <h5>Upcoming reservations</h5>
+        <div class="table-responsive">
+          <table class="table align-middle">
+            <thead>
+              <tr>
+                <th>Resource</th>
+                <th>Start</th>
+                <th>End</th>
+                <th>Status</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for b in bookings %}
+                <tr>
+                  <td>{{ b.resource.title }}</td>
+                  <td>{{ b.start_time.strftime("%b %d, %Y %I:%M %p") }}</td>
+                  <td>{{ b.end_time.strftime("%I:%M %p") }}</td>
+                  <td><span class="badge bg-secondary text-uppercase">{{ b.status }}</span></td>
+                  <td class="text-end">
+                    <a href="{{ url_for('messages.booking_thread', booking_id=b.booking_id) }}" class="btn btn-sm btn-outline-secondary">Messages</a>
+                    {% if b.status == 'approved' %}
+                      <a href="{{ url_for('reviews.new_review', booking_id=b.booking_id) }}" class="btn btn-sm btn-outline-primary">Review</a>
+                    {% endif %}
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  {% else %}
+    <div class="glass-panel p-5 text-center text-muted">
+      No bookings yet. Start by <a href="{{ url_for('resources.list_resources') }}">exploring resources</a>.
+    </div>
+  {% endif %}
+{% endblock %}

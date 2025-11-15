@@ -1,0 +1,164 @@
+{% extends "layouts/base.html" %}
+{% block title %}Resources | MyCampus{% endblock %}
+{% block content %}
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+    <div>
+      <p class="text-uppercase text-muted small mb-1">Active inventory</p>
+      <h2 class="fw-semibold mb-0">Innovation resources</h2>
+    </div>
+    {% if current_user.is_authenticated %}
+      <a href="{{ url_for('resources.resource_create') }}" class="btn btn-primary btn-lg">
+        <i class="bi bi-plus-circle me-2"></i>New resource
+      </a>
+    {% endif %}
+  </div>
+
+  <form class="card glass-panel shadow-sm mb-4" method="get">
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-md-3">
+          <label class="form-label">Keyword</label>
+          <input class="form-control" name="q" placeholder="Search by title or description" value="{{ request.args.get('q', '') }}">
+        </div>
+        <div class="col-md-2">
+          <label class="form-label">Category</label>
+          <input class="form-control" name="category" value="{{ request.args.get('category', '') }}">
+        </div>
+        <div class="col-md-2">
+          <label class="form-label">Location</label>
+          <input class="form-control" name="location" value="{{ request.args.get('location', '') }}">
+        </div>
+        <div class="col-md-2">
+          <label class="form-label">Capacity (min)</label>
+          <input class="form-control" type="number" min="1" name="capacity" value="{{ request.args.get('capacity', '') }}">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">Sort</label>
+          <select class="form-select" name="order_by">
+            {% set o = request.args.get('order_by', 'recent') %}
+            <option value="recent" {{ 'selected' if o == 'recent' else '' }}>Most recent</option>
+            <option value="most_booked" {{ 'selected' if o == 'most_booked' else '' }}>Most booked</option>
+            <option value="top_rated" {{ 'selected' if o == 'top_rated' else '' }}>Top rated</option>
+          </select>
+        </div>
+      </div>
+      <div class="row g-3 mt-1">
+        <div class="col-md-3">
+          <label class="form-label">Start date/time</label>
+          <input class="form-control" type="datetime-local" name="start_time" value="{{ request.args.get('start_time', '') }}">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">End date/time</label>
+          <input class="form-control" type="datetime-local" name="end_time" value="{{ request.args.get('end_time', '') }}">
+          <div class="form-text">Leave end empty to search a 1-hour slot.</div>
+        </div>
+      </div>
+      {% if current_user.is_authenticated and current_user.role in ['admin', 'staff'] %}
+        <div class="row g-3 mt-3">
+          <div class="col-md-3">
+            <label class="form-label">Lifecycle</label>
+            <select class="form-select" name="status">
+              <option value="">Published only</option>
+              <option value="draft" {{ 'selected' if request.args.get('status') == 'draft' else '' }}>Draft</option>
+              <option value="published" {{ 'selected' if request.args.get('status') == 'published' else '' }}>Published</option>
+              <option value="archived" {{ 'selected' if request.args.get('status') == 'archived' else '' }}>Archived</option>
+            </select>
+          </div>
+        </div>
+      {% endif %}
+      <div class="text-end mt-4">
+        <button class="btn btn-outline-secondary me-2" type="reset" onclick="window.location='{{ url_for('resources.list_resources') }}'">Reset</button>
+        <button class="btn btn-primary" type="submit">Apply filters</button>
+      </div>
+    </div>
+  </form>
+
+  {% if resources %}
+    <div class="row g-4">
+      {% for r in resources %}
+        <div class="col-md-6 col-xl-4">
+          <a class="resource-card card h-100 shadow-sm text-decoration-none" href="{{ url_for('resources.resource_detail', resource_id=r.resource_id) }}">
+            {% set cover = r.image_list|first %}
+            {% set rating = resource_ratings.get(r.resource_id) %}
+            {% set host_rating = host_rating_map.get(r.owner_id) %}
+            {% set default_image = 'https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=900&q=80' %}
+            {% if r.category == 'Study Room' %}
+              {% set default_image = 'https://images.unsplash.com/photo-1521587760476-6c12a4b040da?auto=format&fit=crop&w=900&q=80' %}
+            {% elif r.category == 'Computer Lab' %}
+              {% set default_image = 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=900&q=80' %}
+            {% elif r.category == 'Collaboration Space' %}
+              {% set default_image = 'https://images.unsplash.com/photo-1522071820081-009f0129c71c?auto=format&fit=crop&w=900&q=80' %}
+            {% elif r.category == 'Event Space' %}
+              {% set default_image = 'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?auto=format&fit=crop&w=900&q=80' %}
+            {% endif %}
+            <div class="resource-card__media" style="background-image: linear-gradient(135deg, rgba(153,0,0,.3), rgba(204,0,0,.2)), url('{{ cover if cover else default_image }}');">
+              <span class="badge bg-secondary text-uppercase">{{ r.status }}</span>
+              {% if r.resource_id in top_rated_ids %}
+                <span class="badge bg-success position-absolute top-0 start-0 m-3"><i class="bi bi-trophy-fill me-1"></i>Top rated</span>
+              {% endif %}
+              {% if r.owner_id in top_host_ids %}
+                <span class="badge bg-info position-absolute top-0 end-0 m-3"><i class="bi bi-award-fill me-1"></i>Top host</span>
+              {% endif %}
+            </div>
+            <div class="card-body">
+              <h5 class="card-title mb-1">
+                {% if r.category == 'Study Room' %}
+                  <i class="bi bi-book text-primary me-2" style="font-size: 1.1rem;"></i>
+                {% elif r.category == 'Computer Lab' %}
+                  <i class="bi bi-laptop text-info me-2" style="font-size: 1.1rem;"></i>
+                {% elif r.category == 'Collaboration Space' %}
+                  <i class="bi bi-people text-success me-2" style="font-size: 1.1rem;"></i>
+                {% elif r.category == 'Event Space' %}
+                  <i class="bi bi-calendar-event text-warning me-2" style="font-size: 1.1rem;"></i>
+                {% else %}
+                  <i class="bi bi-building text-secondary me-2" style="font-size: 1.1rem;"></i>
+                {% endif %}
+                {{ r.title }}
+              </h5>
+              <p class="text-muted mb-2 small">{{ r.category or 'Uncategorized' }} • {{ r.location or 'No location' }}</p>
+              <p class="card-text clamp-3 text-body-secondary">{{ r.description or 'No description provided yet.' }}</p>
+              <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <span class="badge bg-light text-dark">Cap {{ r.capacity or '—' }}</span>
+                <div class="text-end d-flex flex-column align-items-end gap-1">
+                  {% if rating and rating.count %}
+                    <div class="d-flex align-items-center gap-1">
+                      <span class="text-warning">
+                        {% for i in range(0, rating.avg|int) %}
+                          <i class="bi bi-star-fill"></i>
+                        {% endfor %}
+                        {% if rating.avg % 1 >= 0.5 %}
+                          <i class="bi bi-star-half"></i>
+                        {% endif %}
+                      </span>
+                      <span class="fw-semibold small">{{ '%.1f'|format(rating.avg) }}</span>
+                      <span class="text-muted small">({{ rating.count }})</span>
+                    </div>
+                  {% else %}
+                    <span class="text-muted small">No ratings yet</span>
+                  {% endif %}
+                  {% if r.is_restricted %}
+                    <div class="text-warning small"><i class="bi bi-shield-lock me-1"></i>Restricted</div>
+                  {% endif %}
+                </div>
+              </div>
+              <div class="small text-muted mt-2">
+                Host: {{ r.owner.name if r.owner else 'Unassigned' }}
+                {% if host_rating and host_rating.count %}
+                  • <span class="text-warning"><i class="bi bi-star-fill"></i> {{ '%.1f'|format(host_rating.avg) }}</span>
+                  ({{ host_rating.count }})
+                {% endif %}
+              </div>
+            </div>
+          </a>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="text-center py-5 glass-panel">
+      <p class="text-muted mb-2">No resources match your criteria.</p>
+      {% if current_user.is_authenticated and current_user.role in ['admin', 'staff'] %}
+        <a href="{{ url_for('resources.resource_create') }}" class="btn btn-primary">Add your first resource</a>
+      {% endif %}
+    </div>
+  {% endif %}
+{% endblock %}

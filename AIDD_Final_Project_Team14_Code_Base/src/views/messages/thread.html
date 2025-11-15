@@ -1,0 +1,99 @@
+{% extends "layouts/base.html" %}
+{% block title %}Conversation | {{ booking.resource.title }}{% endblock %}
+{% block head_extras %}
+  <style>
+    .message-thread {
+      max-height: 55vh;
+      overflow-y: auto;
+    }
+    .message-bubble {
+      border-radius: 1rem;
+      padding: 0.75rem 1rem;
+      max-width: 75%;
+    }
+    .message-bubble.self {
+      margin-left: auto;
+      background: linear-gradient(120deg, #4f46e5, #7c3aed);
+      color: #fff;
+    }
+    .message-bubble.other {
+      margin-right: auto;
+      background: var(--card-bg);
+      border: 1px solid var(--glass-border);
+    }
+  </style>
+{% endblock %}
+{% block content %}
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4">
+    <div>
+      <p class="text-uppercase text-muted small mb-1">Conversation</p>
+      <h2 class="fw-semibold">{{ booking.resource.title }}</h2>
+      <p class="text-muted mb-0">Between {{ booking.requester.name }} and {{ booking.resource.owner.name }}</p>
+    </div>
+    <a class="btn btn-outline-secondary" href="{{ url_for('bookings.calendar_view') }}">Back to bookings</a>
+  </div>
+
+  <div class="card glass-panel shadow-sm">
+    <div class="card-body">
+      <div id="messageThread" class="message-thread mb-4">
+        {% if messages %}
+          {% for m in messages %}
+            <div class="message-bubble {% if m.sender_id == current_user.user_id %}self{% else %}other{% endif %} mb-3">
+              <div class="small text-uppercase text-muted fw-semibold">{{ m.sender.name }}</div>
+              <div>{{ m.body }}</div>
+              <div class="small text-muted mt-1">{{ m.created_at.strftime("%b %d, %Y %I:%M %p") }}</div>
+            </div>
+          {% endfor %}
+        {% else %}
+          <p class="text-muted">No messages yet. Introduce yourself!</p>
+        {% endif %}
+      </div>
+      <form method="post" id="messageForm" novalidate>
+        {{ form.hidden_tag() }}
+        <div class="mb-3">
+          {{ form.body(class="form-control", placeholder="Share details or ask a question") }}
+          {% if form.body.errors %}
+            <div class="text-danger small mt-1">{{ form.body.errors[0] }}</div>
+          {% endif %}
+        </div>
+        <div class="text-end">
+          {{ form.submit(class="btn btn-primary") }}
+        </div>
+      </form>
+    </div>
+  </div>
+{% endblock %}
+{% block scripts %}
+  <script>
+    const threadEl = document.getElementById('messageThread');
+    const threadUrl = "{{ url_for('messages.booking_thread', booking_id=booking.booking_id) }}?format=json";
+    function scrollToBottom() {
+      threadEl.scrollTop = threadEl.scrollHeight;
+    }
+    scrollToBottom();
+    const escapeHtml = (unsafe) => unsafe
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
+    async function refreshMessages() {
+      try {
+        const resp = await fetch(threadUrl, { headers: { 'Accept': 'application/json' } });
+        if (!resp.ok) return;
+        const data = await resp.json();
+        threadEl.innerHTML = data.map(msg => `
+          <div class="message-bubble ${msg.is_self ? 'self' : 'other'} mb-3">
+            <div class="small text-uppercase text-muted fw-semibold">${escapeHtml(msg.sender)}</div>
+            <div>${escapeHtml(msg.body)}</div>
+            <div class="small text-muted mt-1">${new Date(msg.timestamp).toLocaleString()}</div>
+          </div>
+        `).join('') || '<p class="text-muted">No messages yet.</p>';
+        scrollToBottom();
+      } catch (err) {
+        console.warn('Message refresh failed', err);
+      }
+    }
+    setInterval(refreshMessages, 10000);
+  </script>
+{% endblock %}

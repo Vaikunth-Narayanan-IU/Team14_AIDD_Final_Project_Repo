@@ -1,0 +1,47 @@
+{% extends "layouts/base.html" %}
+{% block title %}Manage Bookings | Admin{% endblock %}
+{% block content %}
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <p class="text-uppercase text-muted small mb-1">Administration</p>
+      <h2 class="fw-semibold">Bookings</h2>
+    </div>
+    <a href="{{ url_for('admin.dashboard') }}" class="btn btn-outline-secondary">Back to dashboard</a>
+  </div>
+  <div class="table-responsive glass-panel">
+    <table class="table align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Resource</th>
+          <th>Requester</th>
+          <th>Start</th>
+          <th>End</th>
+          <th>Status</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for booking in bookings %}
+          <tr>
+            <td>{{ booking.resource.title }}</td>
+            <td>{{ booking.requester.name }}</td>
+            <td>{{ booking.start_time.strftime("%b %d, %Y %I:%M %p") }}</td>
+            <td>{{ booking.end_time.strftime("%b %d, %Y %I:%M %p") }}</td>
+            <td><span class="badge bg-secondary text-uppercase">{{ booking.status }}</span></td>
+            <td class="text-end">
+              <form method="post" action="{{ url_for('bookings.update_status', booking_id=booking.booking_id) }}" class="d-inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <select class="form-select form-select-sm d-inline-block w-auto" name="status" onchange="this.form.submit()">
+                  {% for status in ['pending','approved','rejected','cancelled','completed'] %}
+                    <option value="{{ status }}" {% if booking.status == status %}selected{% endif %}>{{ status.title() }}</option>
+                  {% endfor %}
+                </select>
+              </form>
+              <a class="btn btn-sm btn-outline-secondary ms-1" href="{{ url_for('messages.booking_thread', booking_id=booking.booking_id) }}">Thread</a>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endblock %}

@@ -1,0 +1,133 @@
+{% extends "layouts/base.html" %}
+{% block title %}Messages | MyCampus{% endblock %}
+{% block head_extras %}
+<style>
+  .conversation-list {
+    max-height: calc(100vh - 200px);
+    overflow-y: auto;
+  }
+  .conversation-item {
+    padding: 1rem;
+    border-bottom: 1px solid var(--glass-border);
+    cursor: pointer;
+    transition: background 0.2s;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+  .conversation-item:hover {
+    background: rgba(79, 70, 229, 0.05);
+  }
+  .conversation-item.active {
+    background: rgba(79, 70, 229, 0.1);
+  }
+  .conversation-avatar {
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    background: linear-gradient(120deg, #4f46e5, #7c3aed);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-weight: 600;
+    font-size: 1.2rem;
+    flex-shrink: 0;
+  }
+  .conversation-content {
+    flex: 1;
+    min-width: 0;
+  }
+  .conversation-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.25rem;
+  }
+  .conversation-name {
+    font-weight: 600;
+    font-size: 1rem;
+  }
+  .conversation-time {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+  }
+  .conversation-preview {
+    font-size: 0.875rem;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .unread-badge {
+    background: #ef4444;
+    color: white;
+    border-radius: 50%;
+    width: 20px;
+    height: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.75rem;
+    font-weight: 600;
+    flex-shrink: 0;
+  }
+  .empty-state {
+    text-align: center;
+    padding: 4rem 2rem;
+    color: var(--text-muted);
+  }
+  .empty-state i {
+    font-size: 4rem;
+    opacity: 0.3;
+    margin-bottom: 1rem;
+  }
+</style>
+{% endblock %}
+{% block content %}
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4">
+    <div>
+      <p class="text-uppercase text-muted small mb-1">Messages</p>
+      <h2 class="fw-semibold mb-0">Conversations</h2>
+    </div>
+  </div>
+
+  <div class="card glass-panel shadow-sm">
+    <div class="card-body p-0">
+      {% if conversations %}
+        <div class="conversation-list">
+          {% for conv in conversations %}
+            <a href="{{ url_for('messages.direct_conversation', other_user_id=conv.user.user_id) }}{% if conv.resource %}?resource_id={{ conv.resource.resource_id }}{% endif %}" 
+               class="conversation-item text-decoration-none text-reset {% if conv.unread_count > 0 %}fw-semibold{% endif %}">
+              <div class="conversation-avatar">
+                {{ conv.user.name[0].upper() }}
+              </div>
+              <div class="conversation-content">
+                <div class="conversation-header">
+                  <span class="conversation-name">{{ conv.user.name }}</span>
+                  <span class="conversation-time">{{ conv.last_message_time.strftime("%I:%M %p") }}</span>
+                </div>
+                <div class="conversation-preview">
+                  {% if conv.resource %}
+                    <span class="text-muted small">About: {{ conv.resource.title }}</span><br>
+                  {% endif %}
+                  {{ conv.last_message.body[:60] }}{% if conv.last_message.body|length > 60 %}...{% endif %}
+                </div>
+              </div>
+              {% if conv.unread_count > 0 %}
+                <div class="unread-badge">{{ conv.unread_count }}</div>
+              {% endif %}
+            </a>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="empty-state">
+          <i class="bi bi-chat-dots"></i>
+          <h4>No conversations yet</h4>
+          <p>Start a conversation by messaging a resource owner or booking a resource.</p>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}
+

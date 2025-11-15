@@ -1,0 +1,148 @@
+{% extends "layouts/base.html" %}
+{% block title %}Analytics Hub | Admin{% endblock %}
+
+{% block head_extras %}
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js" integrity="sha384-uXSm+IvHgqYjgJv1nVbWcv16O3MHuvb6jVWeItPxX2VINeodIZ6Tn6PvxI6Bfq5V" crossorigin="anonymous"></script>
+{% endblock %}
+
+{% block content %}
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4">
+    <div>
+      <p class="text-uppercase text-muted small mb-1">Insights</p>
+      <h2 class="fw-semibold mb-0">Usage analytics</h2>
+      <div class="text-muted">{{ analytics.period.start.strftime('%b %d, %Y') }} – {{ analytics.period.end.strftime('%b %d, %Y') }}</div>
+    </div>
+    <form class="d-flex gap-2" method="get">
+      <select class="form-select" name="days" onchange="this.form.submit()">
+        {% for option in [7, 14, 30, 60, 90] %}
+          <option value="{{ option }}" {% if range_days == option %}selected{% endif %}>Last {{ option }} days</option>
+        {% endfor %}
+      </select>
+      <noscript><button class="btn btn-primary" type="submit">Apply</button></noscript>
+    </form>
+  </div>
+
+  <div class="row g-4 mb-4">
+    <div class="col-md-4">
+      <div class="glass-panel p-4 h-100">
+        <p class="text-uppercase text-muted small mb-1">Bookings</p>
+        <h3 class="fw-bold">{{ headline.total_bookings }}</h3>
+        <p class="text-muted mb-0">Approved + completed reservations</p>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="glass-panel p-4 h-100">
+        <p class="text-uppercase text-muted small mb-1">Departments</p>
+        <h3 class="fw-bold">{{ headline.distinct_departments }}</h3>
+        <p class="text-muted mb-0">Departments engaging with the hub</p>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="glass-panel p-4 h-100">
+        <p class="text-uppercase text-muted small mb-1">Top resource</p>
+        {% if headline.top_resource %}
+          <h3 class="fw-bold mb-1">{{ headline.top_resource.title }}</h3>
+          <p class="text-muted mb-0">{{ headline.top_resource.booking_count }} bookings</p>
+        {% else %}
+          <h3 class="fw-bold mb-1">No data</h3>
+          <p class="text-muted mb-0">Create bookings to see trends</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-4 mb-4">
+    <div class="col-lg-6">
+      <div class="glass-panel p-4 h-100">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h5 class="mb-0">Bookings by category</h5>
+        </div>
+        <canvas id="categoryChart" aria-label="Bookings by category chart" role="img"></canvas>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="glass-panel p-4 h-100">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h5 class="mb-0">Bookings by department</h5>
+        </div>
+        <canvas id="departmentChart" aria-label="Bookings by department chart" role="img"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="glass-panel p-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h5 class="mb-0">Top resources</h5>
+      <span class="text-muted small">Sorted by booking volume</span>
+    </div>
+    <div class="table-responsive">
+      <table class="table align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Resource</th>
+            <th>Bookings</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for resource in analytics.top_resources %}
+            <tr>
+              <td>{{ resource.title }}</td>
+              <td>{{ resource.booking_count }}</td>
+              <td class="text-end">
+                <a class="btn btn-sm btn-outline-primary" href="{{ url_for('resources.resource_detail', resource_id=resource.resource_id) }}">View</a>
+              </td>
+            </tr>
+          {% else %}
+            <tr>
+              <td colspan="3" class="text-center text-muted py-4">No usage data available yet.</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const categoryData = {{ analytics.bookings_by_category | tojson }};
+    const departmentData = {{ analytics.bookings_by_department | tojson }};
+
+    const categoryCtx = document.getElementById('categoryChart');
+    const departmentCtx = document.getElementById('departmentChart');
+
+    new Chart(categoryCtx, {
+      type: 'doughnut',
+      data: {
+        labels: Object.keys(categoryData),
+        datasets: [{
+          data: Object.values(categoryData),
+          backgroundColor: ['#990000', '#cc0000', '#ffcc00', '#b5c4c3', '#6c757d', '#0d6efd']
+        }]
+      },
+      options: {
+        plugins: {
+          legend: { position: 'bottom' }
+        }
+      }
+    });
+
+    new Chart(departmentCtx, {
+      type: 'bar',
+      data: {
+        labels: Object.keys(departmentData),
+        datasets: [{
+          data: Object.values(departmentData),
+          backgroundColor: '#0d6efd'
+        }]
+      },
+      options: {
+        scales: {
+          y: { beginAtZero: true }
+        },
+        plugins: {
+          legend: { display: false }
+        }
+      }
+    });
+  </script>
+{% endblock %}

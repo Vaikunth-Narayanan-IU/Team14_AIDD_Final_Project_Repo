@@ -1,0 +1,48 @@
+{% extends "layouts/base.html" %}
+{% block title %}Manage Users | Admin{% endblock %}
+{% block content %}
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <p class="text-uppercase text-muted small mb-1">Administration</p>
+      <h2 class="fw-semibold">Users</h2>
+    </div>
+    <a href="{{ url_for('admin.dashboard') }}" class="btn btn-outline-secondary">Back to dashboard</a>
+  </div>
+  <div class="table-responsive glass-panel">
+    <table class="table align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Email</th>
+          <th>Role</th>
+          <th>Created</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for user in users %}
+          <tr>
+            <td>{{ user.name }}</td>
+            <td>{{ user.email }}</td>
+            <td>
+              <span class="badge bg-secondary text-uppercase">{{ user.role }}</span>
+            </td>
+            <td>{{ user.created_at.strftime("%b %d, %Y") if user.created_at else "—" }}</td>
+            <td class="text-end">
+              {% if current_user.role == 'admin' and current_user.user_id != user.user_id %}
+                <form method="post" action="{{ url_for('admin.update_user_role', user_id=user.user_id) }}" class="d-inline">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <select class="form-select form-select-sm d-inline-block w-auto" name="role" onchange="this.form.submit()">
+                    {% for role in ['student','staff','admin'] %}
+                      <option value="{{ role }}" {% if user.role == role %}selected{% endif %}>{{ role.title() }}</option>
+                    {% endfor %}
+                  </select>
+                </form>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endblock %}
